@@ -1,18 +1,10 @@
-# language: Python, file: api/index.py, runtime: Python 3.11+, Vercel Serverless
-# Webhook-бот для Vercel: ИНН (ЕГРЮЛ) + домен (whois/DNS)
-
 import os
 import asyncio
 import httpx
-from bs4 import BeautifulSoup
 from aiogram import Bot, Dispatcher
 from aiogram.types import Update
-from aiogram.filters import Command
-from aiogram.types import Message
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
-ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
-
 bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 
@@ -54,23 +46,10 @@ async def osint_domain(domain: str) -> str:
     )
 
 
-@dp.message(Command("start"))
-async def cmd_start(msg: Message):
-    await msg.answer(
-        "📚 <b>Бот для своих</b>\n\n"
-        "Просто напиши:\n"
-        "• <code>7707083893</code> — ИНН компании (ЕГРЮЛ)\n"
-        "• <code>example.com</code> — домен (whois + DNS)\n",
-        parse_mode="HTML"
-    )
-
-
-@dp.message()
-async def fallback(msg: Message):
+async def process(msg):
     q = (msg.text or "").strip()
     if not q:
         return
-
     if "." in q and " " not in q and not q.replace(".", "").isdigit():
         await msg.answer("🔎 Смотрю домен...")
         try:
@@ -79,7 +58,6 @@ async def fallback(msg: Message):
             out = f"Ошибка: {e}"
         await msg.answer(out, parse_mode="HTML")
         return
-
     if q.isdigit() and len(q) in (10, 12):
         await msg.answer("🔎 Ищу в ЕГРЮЛ...")
         try:
@@ -88,15 +66,26 @@ async def fallback(msg: Message):
             out = f"Ошибка: {e}"
         await msg.answer(out, parse_mode="HTML")
         return
+    if q.startswith("/start"):
+        await msg.answer("📚 Отправь ИНН или домен.")
+        return
+    await msg.answer(f"🔍 Ничего не понял: {q}")
 
-    await msg.answer(f"🔍 Ничего не понял: {q}\n\nОтправь ИНН или домен.")
+
+@dp.message()
+async def on_message(msg):
+    await process(msg)
 
 
-async def handler(request):
+async def _handle(data: dict):
+    update = Update.model_validate(data)
+    await dp.feed_update(bot, update)
+
+
+def handler(request):
     try:
-        data = await request.json()
-        update = Update.model_validate(data)
-        await dp.feed_update(bot, update)
+        data = asyncio.run(request.json())
+        asyncio.run(_handle(data))
     except Exception as e:
         print("handler error:", e)
     return {"ok": True}
