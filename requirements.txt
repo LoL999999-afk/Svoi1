@@ -1,7 +1,0 @@
-aiogram==3.7.0
-aiohttp
-libsql-experimental
-python-whois
-dnspython
-beautifulsoup4
-httpx
