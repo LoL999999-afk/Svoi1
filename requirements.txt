@@ -1,0 +1,6 @@
+aiogram==3.7.0
+aiohttp
+python-whois
+dnspython
+beautifulsoup4
+httpx
